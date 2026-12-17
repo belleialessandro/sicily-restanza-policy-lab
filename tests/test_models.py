@@ -57,6 +57,6 @@ def test_opportunity_cost_comparison_and_breakeven():
         alternative_unit_cost_eur=14_000.0,
     )
     # At 10% DWL, cost is 6000 / 0.9 = 6666.67 < 14000 (True)
-    assert bool(grid.loc[0, "restanza_dominates"]) is True
-    # At 80% DWL, cost is 6000 / 0.2 = 30000 > 14000 (False)
-    assert bool(grid.loc[-1, "restanza_dominates"]) is False
+    assert bool(grid["restanza_dominates"].iloc[0]) is True
+    # At 90% DWL, cost is 6000 / 0.1 = 60000 > 14000 (False)
+    assert bool(grid["restanza_dominates"].iloc[-1]) is False
