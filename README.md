@@ -3,18 +3,93 @@
 **Core Question:**  
 *Does €500/month for one year actually change who leaves Sicily—or what would it take to buy the same retention more cheaply?*
 
-More formally: under realistic behavioral and budget assumptions, how many **net additional person-years** of youth retention does Sicily’s **€1M/year** *Reddito di restanza* buy, what is its implied **cost per net prevented departure**, and under what conditions do alternative allocations—hiring co-financing, student/commuter mobility & housing support, or targeted skills funding—dominate it on the efficiency frontier?
+More formally: under realistic behavioral and budget assumptions, how many **net additional person-years** of youth retention does Sicily’s **€1M/year** *Reddito di restanza* buy, what is its implied **cost per net prevented departure**, and under what conditions do alternative allocations—hiring co-financing, off-site student housing/mobility support, ITS training, or youth entrepreneurship vouchers—dominate it on the efficiency frontier?
 
-## Policy Baseline (2027–2029 Budget Context)
-- **Transfer:** Up to **€500/month for 12 months** (max **€6,000/year** per recipient).
-- **Eligibility:** Youth aged **18–25** resident in Sicily, household income up to **€35,000/year**, earmarked for housing/rent, study, training, work tools, driving license, mobility, or business launch.
-- **Budget:** **€1M/year** enacted (vs. **€25M/year** initially proposed), capping full annual grants at **~166 recipients/year** against an average youth outflow of roughly **10,000–12,000/year** (163,000 in 2011–2024 per CNEL).
+---
+
+## Policy Context & Baseline Numbers
+
+- **Measure (*Reddito di restanza*, ARS):** Up to **€500/month for 12 months** (max **€6,000/year** per beneficiary) for youth aged **18–25** resident in Sicily with household income up to **€35,000/year**, earmarked for rent/housing, university fees, training, work tools, driving license, mobility, or starting a business.
+- **Enacted vs. Proposed Budget:** **€1M/year** allocated (vs. **€25M/year** originally proposed), capping full annual grants at **~166.7 recipients/year** (`€1,000,000 / €6,000`).
+- **Empirical Outflow Benchmark (ISTAT 2013–2025):** Combining young Italian graduates (`0–24` and `25–34` / `25–39` in `Tavola 16` for interregional transfers and `Tavola 10` for transfers abroad) yields **85,543 total departures** over 2013–2025, or an average of **~6,580 young graduates/year** (peaking at **8,952** in 2023).
+
+---
+
+## Why Deadweight Loss Matters (In Plain English)
+
+When a government offers **€500/month for one year** to young people aged 18–25 under an income cap—without checking whether they actually planned to leave—most recipients are already going to stay in Sicily over the next 12 months (studying, living at home, or working locally). Paying people who would have stayed anyway is called **deadweight loss**: money spent without changing the outcome.
+
+In the **Base scenario (`80%` deadweight loss)**, roughly **4 out of 5 recipients** would have stayed regardless of the bonus, so only **1 in 5** represents a *net additional* stayer:
+- With a **€1M/year** budget (~166.7 max full recipients), **~33.3 net additional youth** stay in Year 1—a **~0.51% reduction** in the average annual outflow of ~6,580 young graduates.
+- That raises the effective fiscal cost from **€6,000 per recipient** to **€30,000 per net retained youth** (`€6,000 / (1 - 0.80)`).
+- Because a newly approved measure has no ex-post data yet, `80%` is presented as a sensible **middle-of-the-road baseline**, paired with interactive sliders and **Conservative (`90%`)** / **Optimistic (`65%`)** presets so anyone can stress-test the result.
+
+---
+
+## Key Analytical Takeaways (Base Scenario, €1M Budget)
+
+- **Net Year-1 Retention:** **~33.3 additional youth/year** (~0.51% of the 2013–2025 annual young-graduate outflow average).
+- **Effective Cost per Net Year-1 Stayer:** **€30,000** (`€1,000,000 / 33.3`).
+- **3-Year Persistence & Person-Years:** With **35% 3-year persistence** among Year-1 marginal stayers (`~11.7` still retained at Year 3 and linear Year-2 interpolation), the budget buys **~67.5 net additional person-years** over a 3-year window (**~€14,815 per person-year**).
+- **Opportunity Cost vs. 2026 Benchmarks:** To reach the same **~33.3** target retention at €30,000/head costs **€1,000,000** under *Reddito di restanza*, compared with:
+  - **€260,000** at the **€7,800/year** *Bonus Giovani Sud 2026* ceiling (€650/month × 12)
+  - **€133,333** at the **€4,000/year** *INPS ITS Academy 2026/27* off-site scholarship benchmark
+  - **€66,667** at a **€2,000/year** ITS co-funding tuition proxy
+  - **€1,333,333** at the **€40,000** *Resto al Sud 2.0* voucher ceiling  
+  *(Note: these benchmarks reflect gross statutory/program unit costs per beneficiary, not net causal costs.)*
+
+---
+
+## Behavioral Scenarios & Assumptions
+
+| Scenario | Deadweight Loss | DWL Std. Dev. | 3-Year Persistence | Rationale |
+| :--- | :---: | :---: | :---: | :--- |
+| **Base (Balanced Prior)** | `80%` | `10 pp` | `35%` | Unconditional eligibility creates high deadweight loss; 1-year horizon implies moderate post-grant attrition. |
+| **Conservative (Data-Anchored)** | `90%` | `5 pp` | `15%` | Closer to baseline non-migrating shares; aligns with evidence (e.g., *IZA Policy Paper No. 191*) that short-term transfers often delay rather than prevent departure. |
+| **Optimistic (Best Case for Policy)** | `65%` | `10 pp` | `55%` | Assumes higher self-selection among marginal movers and local job absorption keeping over half by Year 3. |
+
+---
 
 ## Repository Structure
-- `src/config.py` — Policy parameters, behavioral priors (deadweight loss, persistence/delay), and alternative policy benchmarks.
-- `src/ingest.py` — Public data loading and normalization (ISTAT, AlmaLaurea, CNEL/budget figures).
-- `src/retention_model.py` — Additionality, multi-year persistence (person-years), stay-vs.-leave NPV, and Monte Carlo simulation.
-- `src/opportunity_cost.py` — Break-even thresholds and budget comparisons across alternative youth policies.
-- `src/charts.py` — Reusable Plotly figure builders.
-- `app/streamlit_app.py` & `app/pages/` — Interactive multi-page Streamlit dashboard.
-- `tests/` — Unit tests for budget constraints, edge cases, and break-even math.
+
+```text
+sicily-restanza-policy-lab/
+├── data/
+│   ├── raw/                     # Raw CSVs (e.g., sicily_youth_outflow_raw.csv from ISTAT Tav. 10 & 16)
+│   └── processed/               # Cleaned outputs generated by src/ingest.py
+├── src/
+│   ├── __init__.py
+│   ├── config.py                # Policy constants, scenario presets, and 2026 benchmark unit costs
+│   ├── ingest.py                # CSV validation, cleaning, and config fallback
+│   ├── retention_model.py       # Monte Carlo additionality, 3-year persistence, and outflow target solver
+│   ├── opportunity_cost.py      # Fixed-budget reach, same-target budget, and break-even DWL grid
+│   └── charts.py                # Reusable Plotly visualizations
+├── app/
+│   ├── streamlit_app.py         # Main landing page
+│   └── pages/
+│       ├── 01_Retention_and_Deadweight.py
+│       └── 02_Opportunity_Cost_Lab.py
+├── tests/
+│   └── test_models.py           # Unit tests for models, break-even math, and data ingestion
+├── requirements.txt
+└── README.md
+
+# 1. Clone and enter the repository
+git clone [https://github.com/belleialessandro/sicily-restanza-policy-lab.git](https://github.com/belleialessandro/sicily-restanza-policy-lab.git)
+cd sicily-restanza-policy-lab
+
+# 2. Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Ingest the raw ISTAT dataset into data/processed/
+python -m src.ingest
+
+# 5. Run the unit test suite
+python -m pytest -v
+
+# 6. Launch the multi-page Streamlit dashboard
+PYTHONPATH=. streamlit run app/streamlit_app.py
