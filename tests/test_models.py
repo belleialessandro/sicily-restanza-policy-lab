@@ -40,3 +40,23 @@ def test_invalid_inputs_raise():
         simulate_retention(annual_budget_eur=-100.0)
     with pytest.raises(ValueError):
         simulate_retention(annual_grant_eur=0.0)
+
+from src.opportunity_cost import breakeven_deadweight_loss_grid, compare_policy_allocations
+
+
+def test_opportunity_cost_comparison_and_breakeven():
+    comp = compare_policy_allocations(
+        annual_budget_eur=1_000_000.0,
+        restanza_cost_per_net_retained=30_000.0,
+    )
+    assert len(comp) >= 2
+    assert np.isclose(comp.loc[0, "reach_at_budget"], 1_000_000.0 / 30_000.0)
+
+    grid = breakeven_deadweight_loss_grid(
+        annual_grant_eur=6_000.0,
+        alternative_unit_cost_eur=14_000.0,
+    )
+    # At 10% DWL, cost is 6000 / 0.9 = 6666.67 < 14000 (True)
+    assert bool(grid.loc[0, "restanza_dominates"]) is True
+    # At 80% DWL, cost is 6000 / 0.2 = 30000 > 14000 (False)
+    assert bool(grid.loc[-1, "restanza_dominates"]) is False
