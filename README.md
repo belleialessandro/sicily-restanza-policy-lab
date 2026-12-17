@@ -98,11 +98,13 @@ sicily-restanza-policy-lab/
 │   └── test_models.py           # Unit tests for models, break-even math, and data ingestion
 ├── requirements.txt
 └── README.md
+```
 
 ---
 
 ## 🚀 Quickstart
 
+```bash
 # 1. Clone and enter the repository
 git clone [https://github.com/belleialessandro/sicily-restanza-policy-lab.git](https://github.com/belleialessandro/sicily-restanza-policy-lab.git)
 cd sicily-restanza-policy-lab
@@ -122,3 +124,19 @@ python -m pytest -v
 
 # 6. Launch the multi-page Streamlit dashboard
 PYTHONPATH=. streamlit run app/streamlit_app.py
+```
+
+*(If `data/raw/sicily_youth_outflow_raw.csv` is not present, the app gracefully falls back to the default prior in `src/config.py`.)*
+
+---
+
+## 📚 Data Sources & References
+
+* **Youth Graduate Outflow (2013–2025):** [ISTAT — Demo (*Trasferimenti di residenza*, `Tavola 10` & `Tavola 16`)](https://demo.istat.it/tavole/?t=apr4) — Italian graduates aged `0–24` and `25–34` (`25–39` in 2013–2015) deregistered from Sicily for other Italian regions (`Tav. 16`) and abroad (`Tav. 10`).
+* **Macro Context (2011–2024):** [CNEL — Rapporto *"L'attrattività dell'Italia per i giovani"*](https://www.cnel.it/comunicazione-e-stampa/notizie/news/detail/2025/12/04/rapporto-cnel-l-attrattivita-dell-italia-per-i-giovani-dei-paesi-avanzati-le-principali-evidenze) — order-of-magnitude human capital outflow benchmark.
+* **Transfer Persistence Literature:** *IZA Policy Paper No. 191* (*"Do Cash Transfers Deter Migration?"*) — empirical evidence on temporary deterrence effects of short-term cash transfers.
+* **2026 Policy Benchmarks:**
+  * *Bonus Giovani Sud 2026* (€650/month max permanent hire exemption ceiling)
+  * *INPS ITS Academy 2026/27* (€4,000/year off-site student housing scholarship)
+  * *Resto al Sud 2.0* (Invitalia / FSE+ 2021–2027, €40,000 non-repayable startup voucher ceiling)
+
