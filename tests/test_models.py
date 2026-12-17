@@ -60,3 +60,17 @@ def test_opportunity_cost_comparison_and_breakeven():
     assert bool(grid["restanza_dominates"].iloc[0]) is True
     # At 90% DWL, cost is 6000 / 0.1 = 60000 > 14000 (False)
     assert bool(grid["restanza_dominates"].iloc[-1]) is False
+
+from src.ingest import build_processed_outflow_from_csv, load_outflow_baseline
+
+
+def test_ingest_roundtrip(tmp_path):
+    raw_file = tmp_path / "raw.csv"
+    out_file = tmp_path / "processed.csv"
+    raw_file.write_text("year,youth_outflow\n2022,10800\n2023,11200\n2024,11000\n")
+
+    df = build_processed_outflow_from_csv(raw_file, output_path=out_file)
+    assert len(df) == 3
+
+    baseline = load_outflow_baseline(processed_path=out_file)
+    assert np.isclose(baseline["annual_outflow"], 11_000.0)

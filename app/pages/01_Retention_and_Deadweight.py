@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from src.ingest import load_outflow_baseline
 from src.charts import make_retention_distribution_chart
 from src.config import DEFAULT_POLICY, DEFAULT_PRIORS
 from src.retention_model import (
@@ -11,6 +12,10 @@ from src.retention_model import (
 
 st.set_page_config(page_title="Retention & Deadweight", layout="wide")
 st.title("1. Additionality, Persistence & Macro Scale")
+
+baseline = load_outflow_baseline()
+annual_outflow_ref = float(baseline["annual_outflow"])
+st.caption(f"Outflow baseline: ~{annual_outflow_ref:,.0f}/year — Source: {baseline['source']}")
 
 with st.sidebar:
     st.header("Simulation Controls")
