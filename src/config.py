@@ -48,6 +48,48 @@ class AlternativePolicyBenchmark:
 DEFAULT_POLICY = RestanzaPolicyConfig()
 DEFAULT_PRIORS = BehavioralPriors()
 
+@dataclass(frozen=True)
+class ScenarioPreset:
+    name: str
+    deadweight_loss_mean: float
+    deadweight_loss_sd: float
+    three_year_retention_mean: float
+    rationale: str
+
+
+SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
+    "Base (Balanced Prior)": ScenarioPreset(
+        name="Base (Balanced Prior)",
+        deadweight_loss_mean=0.80,
+        deadweight_loss_sd=0.10,
+        three_year_retention_mean=0.35,
+        rationale=(
+            "Unconditional eligibility yields high deadweight loss; "
+            "1-year duration implies moderate post-grant attrition."
+        ),
+    ),
+    "Conservative (Data-Anchored)": ScenarioPreset(
+        name="Conservative (Data-Anchored)",
+        deadweight_loss_mean=0.90,
+        deadweight_loss_sd=0.05,
+        three_year_retention_mean=0.15,
+        rationale=(
+            "Closer to demographic leaving rates; reflects empirical evidence "
+            "(e.g., IZA Policy Paper No. 191) that temporary transfers mostly delay departure."
+        ),
+    ),
+    "Optimistic (Best Case for Policy)": ScenarioPreset(
+        name="Optimistic (Best Case for Policy)",
+        deadweight_loss_mean=0.65,
+        deadweight_loss_sd=0.10,
+        three_year_retention_mean=0.55,
+        rationale=(
+            "Assumes applicants are mostly on the margin of leaving and "
+            "local jobs anchor over half of them by Year 3."
+        ),
+    ),
+}
+
 ALTERNATIVE_POLICIES: tuple[AlternativePolicyBenchmark, ...] = (
     AlternativePolicyBenchmark(
         name="Youth Hiring Co-Financing (Under 30)",

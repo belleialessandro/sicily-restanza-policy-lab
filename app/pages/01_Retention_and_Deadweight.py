@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from src.config import DEFAULT_POLICY, DEFAULT_PRIORS, SCENARIO_PRESETS
 from src.ingest import load_outflow_baseline
 from src.charts import make_retention_distribution_chart
 from src.config import DEFAULT_POLICY, DEFAULT_PRIORS
@@ -19,6 +20,15 @@ st.caption(f"Outflow baseline: ~{annual_outflow_ref:,.0f}/year — Source: {base
 
 with st.sidebar:
     st.header("Simulation Controls")
+
+    preset_name = st.selectbox(
+        "Behavioral Scenario Preset",
+        options=list(SCENARIO_PRESETS.keys()),
+        index=0,
+    )
+    preset = SCENARIO_PRESETS[preset_name]
+    st.caption(preset.rationale)
+
     budget_m = st.slider(
         "Annual Budget (€ Millions)",
         min_value=0.5,
@@ -33,28 +43,37 @@ with st.sidebar:
         value=int(DEFAULT_POLICY.monthly_grant_eur),
         step=50,
     )
-    dwl_mean = st.slider(
-        "Expected Deadweight Loss (%)",
-        min_value=10,
-        max_value=95,
-        value=int(DEFAULT_PRIORS.deadweight_loss_mean * 100),
-        step=5,
-    ) / 100.0
-    dwl_sd = st.slider(
-        "Deadweight Loss Std. Dev. (pp)",
-        min_value=2,
-        max_value=20,
-        value=int(DEFAULT_PRIORS.deadweight_loss_sd * 100),
-        step=1,
-    ) / 100.0
-    yr3_mean = st.slider(
-        "3-Year Persistence of Marginal Stayers (%)",
-        min_value=10,
-        max_value=100,
-        value=int(DEFAULT_PRIORS.three_year_retention_share_mean * 100),
-        step=5,
-        help="Share of Year-1 marginal stayers who are still in Sicily by Year 3 (not just delaying departure by 12 months).",
-    ) / 100.0
+    dwl_mean = (
+        st.slider(
+            "Expected Deadweight Loss (%)",
+            min_value=10,
+            max_value=95,
+            value=int(preset.deadweight_loss_mean * 100),
+            step=5,
+        )
+        / 100.0
+    )
+    dwl_sd = (
+        st.slider(
+            "Deadweight Loss Std. Dev. (pp)",
+            min_value=2,
+            max_value=20,
+            value=int(preset.deadweight_loss_sd * 100),
+            step=1,
+        )
+        / 100.0
+    )
+    yr3_mean = (
+        st.slider(
+            "3-Year Persistence of Marginal Stayers (%)",
+            min_value=10,
+            max_value=100,
+            value=int(preset.three_year_retention_mean * 100),
+            step=5,
+            help="Share of Year-1 marginal stayers still in Sicily by Year 3.",
+        )
+        / 100.0
+    )
     n_sim = st.select_slider(
         "Monte Carlo Draws",
         options=[2_000, 5_000, 10_000, 25_000],
