@@ -92,27 +92,39 @@ SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
 
 ALTERNATIVE_POLICIES: tuple[AlternativePolicyBenchmark, ...] = (
     AlternativePolicyBenchmark(
-        name="Youth Hiring Co-Financing (Under 30)",
-        unit_cost_eur=14_000.0,
-        unit_label="net youth job / year supported",
-        notes="Targets multi-year local employment; exposed to employer substitution.",
+        name="Youth Hiring Co-Financing (Bonus Giovani Sud 2026)",
+        unit_cost_eur=7_800.0,
+        unit_label="annual permanent hire exemption (€650/mo max)",
+        notes=(
+            "2026 Youth Bonus ceiling for Southern Italy: up to €650/month contribution "
+            "exemption (€7,800/year). Exposed to employer substitution effects."
+        ),
     ),
     AlternativePolicyBenchmark(
-        name="Student & Commuter Mobility / Housing Support",
-        unit_cost_eur=1_200.0,
-        unit_label="student/commuter supported / year",
-        notes="Lowers recurring local study/commute costs; broader reach, indirect migration effect.",
+        name="Off-Site Student Housing / Mobility (INPS ITS 2026/27)",
+        unit_cost_eur=4_000.0,
+        unit_label="student scholarship / year",
+        notes=(
+            "Official INPS 2026/2027 ITS Academy off-site scholarship (€4,000/year). "
+            "Lowers recurring housing costs for technical students."
+        ),
     ),
     AlternativePolicyBenchmark(
-        name="Targeted STEM / Digital / ITS Training",
-        unit_cost_eur=5_000.0,
-        unit_label="trained participant",
-        notes="Builds higher-wage skills; faces out-migration risk if local demand lags.",
+        name="ITS Academy Training (Public Co-Funding Proxy)",
+        unit_cost_eur=2_000.0,
+        unit_label="participant / year (conservative tuition proxy)",
+        notes=(
+            "Based on regional ITS co-funding benchmarks (typically €0–€2,000/biennium "
+            "for students alongside FSE+/MIM funding); full state delivery cost is higher."
+        ),
     ),
     AlternativePolicyBenchmark(
-        name="Co-Financed Youth Entrepreneurship",
-        unit_cost_eur=18_000.0,
-        unit_label="supported venture / job",
-        notes="Leverages co-funding for business creation; higher variance and survival risk.",
+        name="Youth Entrepreneurship Voucher (Resto al Sud 2.0)",
+        unit_cost_eur=40_000.0,
+        unit_label="startup voucher (under 35, South)",
+        notes=(
+            "Invitalia / FSE+ 2021–2027 Resto al Sud 2.0 non-repayable voucher up to "
+            "€40,000 (up to €50,000 for qualifying projects); excludes primary agriculture/fishing."
+        ),
     ),
 )
