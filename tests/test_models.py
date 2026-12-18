@@ -5,7 +5,9 @@ import pytest
 
 from app.state import apply_preset_to_shared_state, init_shared_state
 from src.charts import (
+    make_budget_waterfall_chart,
     make_cost_vs_dwl_chart,
+    make_macro_scale_chart,
     make_retention_distribution_chart,
     make_same_target_budget_chart,
 )
@@ -166,6 +168,12 @@ def test_charts_render_and_reject_empty():
     fig_ret = make_retention_distribution_chart(df_sim)
     assert isinstance(fig_ret, go.Figure)
 
+    fig_wf = make_budget_waterfall_chart(df_sim, annual_budget_eur=1_000_000.0)
+    assert isinstance(fig_wf, go.Figure)
+
+    fig_macro = make_macro_scale_chart(net_yr1_median=33.3, annual_outflow_ref=6_580.0)
+    assert isinstance(fig_macro, go.Figure)
+
     df_comp = compare_policy_allocations()
     fig_comp = make_same_target_budget_chart(df_comp)
     assert isinstance(fig_comp, go.Figure)
@@ -176,6 +184,12 @@ def test_charts_render_and_reject_empty():
 
     with pytest.raises(ValueError):
         make_retention_distribution_chart(pd.DataFrame())
+    with pytest.raises(ValueError):
+        make_budget_waterfall_chart(pd.DataFrame())
+    with pytest.raises(ValueError):
+        make_macro_scale_chart(net_yr1_median=-1.0, annual_outflow_ref=6_580.0)
+    with pytest.raises(ValueError):
+        make_macro_scale_chart(net_yr1_median=10.0, annual_outflow_ref=0.0)
     with pytest.raises(ValueError):
         make_same_target_budget_chart(pd.DataFrame())
     with pytest.raises(ValueError):

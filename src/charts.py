@@ -14,6 +14,127 @@ def _format_eur_compact(value: float) -> str:
     return f"€{value:,.0f}"
 
 
+def make_budget_waterfall_chart(
+    df_sim: pd.DataFrame,
+    annual_budget_eur: float | None = None,
+) -> go.Figure:
+    """
+    Waterfall funnel showing how funded recipients narrow down after deadweight loss
+    and post-grant attrition (Years 2–3).
+    """
+    if df_sim.empty:
+        raise ValueError("df_sim must not be empty.")
+
+    max_rec = float(df_sim["max_recipients"].iloc[0])
+    net_yr1 = float(np.percentile(df_sim["net_year1_retained"], 50))
+    net_yr3 = float(np.percentile(df_sim["net_year3_retained"], 50))
+
+    dwl_count = max(0.0, max_rec - net_yr1)
+    attrition_count = max(0.0, net_yr1 - net_yr3)
+    dwl_share_pct = (dwl_count / max_rec * 100.0) if max_rec > 0 else 0.0
+
+    budget_note = (
+        f"{_format_eur_compact(annual_budget_eur)}/yr funds ~{max_rec:,.0f} recipients; "
+        if annual_budget_eur is not None
+        else f"Budget funds ~{max_rec:,.0f} recipients; "
+    )
+
+    fig = go.Figure(
+        go.Waterfall(
+            orientation="v",
+            measure=["absolute", "relative", "total", "relative", "total"],
+            x=[
+                "1. Total Paid<br>(Max Recipients)",
+                "2. Would Stay Anyway<br>(Deadweight Loss)",
+                "3. Net Extra Stayers<br>(Year 1)",
+                "4. Leave in Yrs 2–3<br>(Post-Grant Attrition)",
+                "5. Still in Sicily<br>(Year 3)",
+            ],
+            y=[max_rec, -dwl_count, 0.0, -attrition_count, 0.0],
+            text=[
+                f"{max_rec:,.0f}",
+                f"-{dwl_count:,.0f}",
+                f"{net_yr1:,.1f}",
+                f"-{attrition_count:,.1f}",
+                f"{net_yr3:,.1f}",
+            ],
+            textposition="outside",
+            connector=dict(line=dict(color="#CBD5E0", width=1.5, dash="dot")),
+            increasing=dict(marker=dict(color="#2B6CB0")),
+            decreasing=dict(marker=dict(color="#E53E3E")),
+            totals=dict(marker=dict(color="#2F855A")),
+            hovertemplate="<b>%{x}</b><br>Headcount: %{y:,.1f} youth<extra></extra>",
+        )
+    )
+    max_y = max(max_rec * 1.18, 1.0)
+    fig.update_layout(
+        title=(
+            "Where the Budget Goes: From Paid Recipients to Lasting Retention"
+            f"<br><sup>{budget_note}~{dwl_share_pct:.0f}% goes to youth who would stay anyway (median scenario)</sup>"
+        ),
+        yaxis=dict(title="Youth Headcount (Median Draw)", range=[0.0, max_y]),
+        xaxis_title="",
+        template="plotly_white",
+        showlegend=False,
+        margin=dict(t=80, b=55, l=45, r=25),
+    )
+    return fig
+
+
+def make_macro_scale_chart(
+    net_yr1_median: float,
+    annual_outflow_ref: float,
+) -> go.Figure:
+    """Compare median Year-1 net retention against Sicily's annual youth outflow."""
+    if not np.isfinite(net_yr1_median) or net_yr1_median < 0.0:
+        raise ValueError("net_yr1_median must be finite and non-negative.")
+    if not np.isfinite(annual_outflow_ref) or annual_outflow_ref <= 0.0:
+        raise ValueError("annual_outflow_ref must be finite and strictly positive.")
+
+    cut_pct = (net_yr1_median / annual_outflow_ref) * 100.0
+    remaining = max(0.0, annual_outflow_ref - net_yr1_median)
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=["Annual Youth Outflow"],
+            x=[net_yr1_median],
+            name="Prevented by Restanza (Net Yr 1)",
+            orientation="h",
+            marker_color="#2F855A",
+            text=[f"{net_yr1_median:,.1f} ({cut_pct:.2f}%)"],
+            textposition="outside" if cut_pct < 15.0 else "inside",
+            hovertemplate="Net Year-1 retained: %{x:,.1f} youth/yr<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=["Annual Youth Outflow"],
+            x=[remaining],
+            name="Remaining Annual Emigration",
+            orientation="h",
+            marker_color="#CBD5E0",
+            text=[f"~{annual_outflow_ref:,.0f} total/yr"],
+            textposition="inside",
+            hovertemplate="Unchanged annual outflow: %{x:,.0f} youth/yr<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        barmode="stack",
+        title=(
+            "Annual Outflow vs. Net Retention"
+            f"<br><sup>At current settings, the program offsets ~{cut_pct:.2f}% of the ~{annual_outflow_ref:,.0f}/yr baseline</sup>"
+        ),
+        xaxis=dict(title="Youth / Year", range=[0.0, max(annual_outflow_ref, net_yr1_median) * 1.12]),
+        yaxis_title="",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0),
+        template="plotly_white",
+        height=240,
+        margin=dict(t=85, b=40, l=25, r=30),
+    )
+    return fig
+
+
 def make_retention_distribution_chart(df_sim: pd.DataFrame) -> go.Figure:
     """Histogram of simulated net additional Year-1 retained youth with P10–P90 range."""
     if df_sim.empty:
@@ -45,7 +166,7 @@ def make_retention_distribution_chart(df_sim: pd.DataFrame) -> go.Figure:
             x1=p90_val,
             fillcolor="rgba(43, 108, 176, 0.14)",
             line_width=0,
-            annotation_text=f"Likely range (P10–P90: {p10_val:.1f}–{p90_val:.1f})",
+            annotation_text=f"Likely range (80% of runs: {p10_val:.1f}–{p90_val:.1f})",
             annotation_position="top left",
         )
     fig.add_vline(
@@ -58,15 +179,14 @@ def make_retention_distribution_chart(df_sim: pd.DataFrame) -> go.Figure:
     )
     fig.update_layout(
         title=(
-            "Net Additional Youth Retained in Year 1"
-            f"<br><sup>After deadweight loss (out of ~{max_rec:,.0f} max full recipients/yr); "
-            "shaded band covers 80% of runs</sup>"
+            "Uncertainty Range: Net Year-1 Stayers Across Monte Carlo Runs"
+            f"<br><sup>Out of ~{max_rec:,.0f} max recipients/yr; shaded band spans the middle 80% of plausible outcomes</sup>"
         ),
-        xaxis_title="Net Additional Youth Retained / Year (vs. No-Grant Baseline)",
+        xaxis_title="Net Additional Youth Retained / Year (vs. No-Grant Counterfactual)",
         yaxis_title=f"Simulation Runs (out of {len(df_sim):,})",
         template="plotly_white",
         showlegend=False,
-        margin=dict(t=75, b=45, l=45, r=25),
+        margin=dict(t=80, b=45, l=45, r=25),
     )
     return fig
 
@@ -84,10 +204,10 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             mode="lines+markers",
             line=dict(color="#D95F02", width=3),
             marker=dict(size=6),
-            name="Reddito di Restanza (Cost / Net Stayer)",
+            name="Reddito di Restanza (Net Cost / Stayer)",
             hovertemplate=(
                 "Deadweight loss: %{x:.0f}%<br>"
-                "Restanza cost / net stayer: €%{y:,.0f}<extra></extra>"
+                "Restanza net cost / stayer: €%{y:,.0f}<extra></extra>"
             ),
         )
     )
@@ -97,10 +217,10 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             y=df_grid["alternative_unit_cost_eur"],
             mode="lines",
             line=dict(color="#2B6CB0", dash="dot", width=2.5),
-            name=f"Benchmark: {alt_label}",
+            name=f"Gross Benchmark: {alt_label}",
             hovertemplate=(
                 "Deadweight loss: %{x:.0f}%<br>"
-                f"{alt_label}: €%{{y:,.0f}}<extra></extra>"
+                f"{alt_label} (gross): €%{{y:,.0f}}<extra></extra>"
             ),
         )
     )
@@ -131,7 +251,7 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             x1=max_x,
             fillcolor="rgba(217, 95, 2, 0.07)",
             line_width=0,
-            annotation_text="Benchmark cheaper",
+            annotation_text="Gross benchmark cheaper",
             annotation_position="bottom right",
         )
         fig.add_vline(
@@ -142,8 +262,8 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             annotation_position="top right",
         )
         subtitle = (
-            f"Break-even at {be_pct:.0f}% deadweight loss: above this threshold, "
-            "Restanza costs more per net stayer than the benchmark"
+            f"Break-even at {be_pct:.0f}% DWL (vs. gross benchmark): above this, "
+            "Restanza's net cost exceeds the benchmark's gross unit cost"
         )
     elif be_pct <= min_x:
         fig.add_vrect(
@@ -153,7 +273,7 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             line_width=0,
         )
         subtitle = (
-            f"Benchmark unit cost is already lower across all tested deadweight loss rates (≥{min_x:.0f}%)"
+            f"Gross benchmark unit cost is lower across all tested deadweight loss rates (≥{min_x:.0f}%)"
         )
     else:
         fig.add_vrect(
@@ -163,12 +283,12 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             line_width=0,
         )
         subtitle = (
-            f"Restanza stays cheaper across all tested deadweight loss rates (≤{max_x:.0f}%)"
+            f"Restanza stays cheaper than the gross benchmark across all tested DWL rates (≤{max_x:.0f}%)"
         )
 
     fig.update_layout(
         title=(
-            "Break-Even Frontier: Cost per Net Retained Youth vs. Deadweight Loss"
+            "Break-Even Frontier: Net Cost per Stayer vs. Deadweight Loss"
             f"<br><sup>{subtitle}</sup>"
         ),
         xaxis=dict(
@@ -177,7 +297,7 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
             range=[min_x - 2.0, max_x + 2.0],
         ),
         yaxis=dict(
-            title="Fiscal Cost per Youth / Benchmark Unit (€)",
+            title="Cost per Youth / Benchmark Unit (€)",
             tickprefix="€",
             separatethousands=True,
         ),
@@ -189,22 +309,23 @@ def make_cost_vs_dwl_chart(df_grid: pd.DataFrame, alt_label: str) -> go.Figure:
 
 
 def make_same_target_budget_chart(df_comp: pd.DataFrame) -> go.Figure:
-    """Horizontal bar chart comparing budget required to reach the same target youth count."""
+    """Horizontal bar chart comparing Restanza's net budget vs. gross statutory benchmarks."""
     if df_comp.empty:
         raise ValueError("df_comp must not be empty.")
 
     ordered = df_comp.sort_values("budget_for_same_target_eur", ascending=True).copy()
 
     colors: list[str] = []
+    display_names: list[str] = []
     for _, row in ordered.iterrows():
         policy_name = str(row["policy"])
         delta = float(row["budget_delta_vs_restanza_eur"])
         if policy_name.startswith("Reddito di Restanza"):
             colors.append("#D95F02")
-        elif delta < 0:
-            colors.append("#2F855A")
+            display_names.append("Reddito di Restanza [Net, after DWL]")
         else:
-            colors.append("#718096")
+            display_names.append(f"{policy_name} [Gross unit cost]")
+            colors.append("#2F855A" if delta < 0 else "#718096")
 
     labels = [_format_eur_compact(float(v)) for v in ordered["budget_for_same_target_eur"]]
     customdata = np.column_stack(
@@ -218,7 +339,7 @@ def make_same_target_budget_chart(df_comp: pd.DataFrame) -> go.Figure:
     fig = go.Figure(
         go.Bar(
             x=ordered["budget_for_same_target_eur"],
-            y=ordered["policy"],
+            y=display_names,
             orientation="h",
             marker_color=colors,
             text=labels,
@@ -227,7 +348,7 @@ def make_same_target_budget_chart(df_comp: pd.DataFrame) -> go.Figure:
             customdata=customdata,
             hovertemplate=(
                 "<b>%{y}</b><br>"
-                "Required budget: €%{x:,.0f}<br>"
+                "Budget for same headcount: €%{x:,.0f}<br>"
                 "Unit cost: €%{customdata[0]:,.0f} (%{customdata[2]})<br>"
                 "Delta vs. Restanza: €%{customdata[1]:+,.0f}<extra></extra>"
             ),
@@ -236,18 +357,18 @@ def make_same_target_budget_chart(df_comp: pd.DataFrame) -> go.Figure:
     max_budget = float(ordered["budget_for_same_target_eur"].max())
     fig.update_layout(
         title=(
-            "Same-Target Budget Comparison"
-            "<br><sup>Gross statutory budget to match Restanza's net headcount "
-            "(green = cheaper, orange = Restanza baseline)</sup>"
+            "Same-Headcount Budget: Net Restanza vs. Gross Benchmarks"
+            "<br><sup>Bars show gross statutory budget to fund the same headcount "
+            "(alternatives do not deduct their own DWL/failure)</sup>"
         ),
         xaxis=dict(
-            title="Required Annual / Program Budget (€)",
+            title="Required Budget (€)",
             tickprefix="€",
             separatethousands=True,
             range=[0.0, max_budget * 1.18 if max_budget > 0 else 1.0],
         ),
         yaxis_title="",
         template="plotly_white",
-        margin=dict(t=75, b=45, l=20, r=45),
+        margin=dict(t=80, b=45, l=20, r=45),
     )
     return fig

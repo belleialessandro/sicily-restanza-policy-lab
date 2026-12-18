@@ -4,7 +4,11 @@ from app.state import PRESET_NAMES, apply_preset_to_shared_state, init_shared_st
 from src.charts import make_cost_vs_dwl_chart, make_same_target_budget_chart
 from src.config import ALTERNATIVE_POLICIES, DEFAULT_POLICY, SCENARIO_PRESETS
 from src.ingest import load_outflow_baseline
-from src.opportunity_cost import breakeven_deadweight_loss_grid, compare_policy_allocations
+from src.opportunity_cost import (
+    breakeven_deadweight_loss_grid,
+    compare_policy_allocations,
+    compute_breakeven_deadweight_loss,
+)
 
 st.set_page_config(page_title="Opportunity Cost Lab", layout="wide")
 st.title("2. Opportunity Cost & Break-Even Frontier")
@@ -14,6 +18,14 @@ init_shared_state()
 baseline = load_outflow_baseline()
 annual_outflow_ref = float(baseline["annual_outflow"])
 st.caption(f"Outflow baseline: ~{annual_outflow_ref:,.0f}/year — Source: {baseline['source']}")
+
+st.warning(
+    "**Net vs. Gross Unit Costs:** *Reddito di Restanza* is shown at its "
+    "**net cost per additional stayer** (after deducting deadweight loss). By contrast, the 4 statutory "
+    "benchmarks below reflect **gross program unit costs per participant**—they do **not** deduct their own "
+    "employer substitution, dropout, or startup failure rates, and training/startup grants target jobs "
+    "or firm creation rather than direct migration deterrence."
+)
 
 _P2_PRESET_WIDGET_MAP = {
     "shared_dwl_pct": "p2_dwl_pct",
@@ -56,6 +68,7 @@ with st.sidebar:
         options=PRESET_NAMES,
         key="p2_preset",
         on_change=_on_p2_preset_change,
+        help="Synced with Page 1. Updating this adjusts the assumed deadweight loss.",
     )
     preset = SCENARIO_PRESETS[preset_name]
     st.caption(preset.rationale)
@@ -85,12 +98,15 @@ with st.sidebar:
         key="p2_dwl_pct",
         on_change=_sync_p2_slider,
         args=("shared_dwl_pct", "p2_dwl_pct"),
+        help="Share of Restanza recipients who would stay in Sicily anyway.",
     )
     alt_names = [p.name for p in ALTERNATIVE_POLICIES]
     selected_alt_name = st.selectbox("Break-Even Benchmark Policy", options=alt_names, index=0)
 
 selected_alt = next(p for p in ALTERNATIVE_POLICIES if p.name == selected_alt_name)
 restanza_cost_per_net = annual_grant / (1.0 - (dwl_pct / 100.0))
+implied_retained = (budget_m * 1_000_000.0) / restanza_cost_per_net
+be_dwl_pct = compute_breakeven_deadweight_loss(float(annual_grant), selected_alt.unit_cost_eur) * 100.0
 
 df_comp = compare_policy_allocations(
     annual_budget_eur=budget_m * 1_000_000.0,
@@ -108,9 +124,31 @@ with c1:
 with c2:
     st.plotly_chart(make_cost_vs_dwl_chart(df_grid, selected_alt.name), width="stretch")
 
-st.info(f"**Benchmark Note ({selected_alt.name}):** {selected_alt.notes}")
+if be_dwl_pct <= 0.0:
+    takeaway = (
+        f"Because the €{annual_grant:,.0f}/yr Restanza grant already exceeds **{selected_alt.name}**'s "
+        f"gross unit cost (€{selected_alt.unit_cost_eur:,.0f}), Restanza costs more per unit even at 0% deadweight loss."
+    )
+else:
+    comparison = "exceeds" if dwl_pct > be_dwl_pct else "is below"
+    outcome = "more expensive than" if dwl_pct > be_dwl_pct else "cheaper than"
+    takeaway = (
+        f"At €{annual_grant:,.0f}/yr per recipient, Restanza breaks even with **{selected_alt.name}**'s gross unit cost "
+        f"(€{selected_alt.unit_cost_eur:,.0f}) at **{be_dwl_pct:.0f}% deadweight loss**. "
+        f"Your current **{dwl_pct}%** assumption {comparison} that threshold—making Restanza's net cost "
+        f"(**€{restanza_cost_per_net:,.0f}**/stayer) **{outcome}** the benchmark's gross cost for reaching ~{implied_retained:.1f} youth."
+    )
 
-st.subheader("Fixed-Budget Reach vs. Same-Target Cost")
+st.info(
+    f"**Break-Even Summary:** {takeaway}\n\n"
+    f"**Statutory Benchmark Note ({selected_alt.name}):** {selected_alt.notes}"
+)
+
+st.subheader("Fixed-Budget Reach vs. Same-Headcount Budget")
+st.caption(
+    "Note time-horizon differences: *Reddito di Restanza* is a 12-month grant, *Bonus Giovani Sud* runs up to 24 months, "
+    "and *Resto al Sud 2.0* is a one-off startup voucher."
+)
 st.dataframe(
     df_comp[
         [
