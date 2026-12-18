@@ -1,10 +1,21 @@
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import pytest
 
+from app.state import apply_preset_to_shared_state, init_shared_state
+from src.charts import (
+    make_cost_vs_dwl_chart,
+    make_retention_distribution_chart,
+    make_same_target_budget_chart,
+)
 from src.config import ALTERNATIVE_POLICIES, DEFAULT_POLICY, SCENARIO_PRESETS
 from src.ingest import build_processed_outflow_from_csv, load_outflow_baseline
-from src.opportunity_cost import breakeven_deadweight_loss_grid, compare_policy_allocations
+from src.opportunity_cost import (
+    breakeven_deadweight_loss_grid,
+    compare_policy_allocations,
+    compute_breakeven_deadweight_loss,
+)
 from src.retention_model import (
     required_budget_for_outflow_target,
     simulate_retention,
@@ -124,14 +135,79 @@ def test_opportunity_cost_comparison_and_breakeven():
     assert bool(grid["restanza_dominates"].iloc[0]) is True
     # At 90% DWL, cost is 6000 / 0.1 = 60000 > 14000 (False)
     assert bool(grid["restanza_dominates"].iloc[-1]) is False
+    # Exact break-even at 1 - 6000 / 14000 = 57.14%
+    assert np.isclose(
+        grid["breakeven_deadweight_loss_pct"].iloc[0],
+        (1.0 - 6_000.0 / 14_000.0) * 100.0,
+    )
+
+
+def test_breakeven_and_opportunity_cost_edge_cases():
+    assert np.isclose(compute_breakeven_deadweight_loss(6_000.0, 40_000.0), 0.85)
+    assert np.isclose(compute_breakeven_deadweight_loss(6_000.0, 4_000.0), 0.0)
+
+    comp_inf = compare_policy_allocations(
+        annual_budget_eur=1_000_000.0,
+        restanza_cost_per_net_retained=float("inf"),
+    )
+    assert comp_inf.loc[0, "reach_at_budget"] == 0.0
+    assert comp_inf.loc[0, "budget_for_same_target_eur"] == 0.0
+
+    with pytest.raises(ValueError):
+        compare_policy_allocations(restanza_cost_per_net_retained=0.0)
+    with pytest.raises(ValueError):
+        compare_policy_allocations(target_net_retained_youth=-1.0)
+    with pytest.raises(ValueError):
+        breakeven_deadweight_loss_grid(baseline_annual_outflow=0.0)
+
+
+def test_charts_render_and_reject_empty():
+    df_sim = simulate_retention(n_sim=200, seed=1)
+    fig_ret = make_retention_distribution_chart(df_sim)
+    assert isinstance(fig_ret, go.Figure)
+
+    df_comp = compare_policy_allocations()
+    fig_comp = make_same_target_budget_chart(df_comp)
+    assert isinstance(fig_comp, go.Figure)
+
+    df_grid = breakeven_deadweight_loss_grid(alternative_unit_cost_eur=7_800.0)
+    fig_grid = make_cost_vs_dwl_chart(df_grid, "Bonus Giovani Sud 2026")
+    assert isinstance(fig_grid, go.Figure)
+
+    with pytest.raises(ValueError):
+        make_retention_distribution_chart(pd.DataFrame())
+    with pytest.raises(ValueError):
+        make_same_target_budget_chart(pd.DataFrame())
+    with pytest.raises(ValueError):
+        make_cost_vs_dwl_chart(pd.DataFrame(), "Alt")
+
+
+def test_shared_preset_state_sync():
+    init_shared_state()
+    apply_preset_to_shared_state(
+        "Conservative (Data-Anchored)",
+        widget_map={"shared_dwl_pct": "p2_dwl_pct"},
+    )
+    import streamlit as st
+
+    assert st.session_state["shared_preset_name"] == "Conservative (Data-Anchored)"
+    assert st.session_state["shared_dwl_pct"] == 90
+    assert st.session_state["shared_yr3_mean_pct"] == 15
+    assert st.session_state["shared_yr3_sd_pct"] == 8
+    assert st.session_state["p2_dwl_pct"] == 90
+
 
 def test_ingest_roundtrip(tmp_path):
     raw_file = tmp_path / "raw.csv"
-    out_file = tmp_path / "processed.csv"
-    raw_file.write_text("year,youth_outflow\n2022,10800\n2023,11200\n2024,11000\n")
+    out_file = tmp_path / "nested" / "processed.csv"
+    raw_file.write_text("year,youth_outflow\n2022,10800\n2023,11200\n2024,11000\nbad,500\n")
 
-    df = build_processed_outflow_from_csv(raw_file, output_path=out_file)
+    df = build_processed_outflow_from_csv(str(raw_file), output_path=out_file)
     assert len(df) == 3
 
     baseline = load_outflow_baseline(processed_path=out_file)
     assert np.isclose(baseline["annual_outflow"], 11_000.0)
+
+    fallback = load_outflow_baseline(processed_path=tmp_path / "missing.csv")
+    assert fallback["df"] is None
+    assert fallback["annual_outflow"] > 0.0

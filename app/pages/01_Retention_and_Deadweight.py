@@ -1,10 +1,10 @@
 import pandas as pd
 import streamlit as st
 
-from src.config import DEFAULT_POLICY, DEFAULT_PRIORS, SCENARIO_PRESETS
-from src.ingest import load_outflow_baseline
+from app.state import PRESET_NAMES, apply_preset_to_shared_state, init_shared_state
 from src.charts import make_retention_distribution_chart
-from src.config import DEFAULT_POLICY, DEFAULT_PRIORS
+from src.config import DEFAULT_POLICY, SCENARIO_PRESETS
+from src.ingest import load_outflow_baseline
 from src.retention_model import (
     required_budget_for_outflow_target,
     simulate_retention,
@@ -14,17 +14,53 @@ from src.retention_model import (
 st.set_page_config(page_title="Retention & Deadweight", layout="wide")
 st.title("1. Additionality, Persistence & Macro Scale")
 
+init_shared_state()
+
 baseline = load_outflow_baseline()
 annual_outflow_ref = float(baseline["annual_outflow"])
 st.caption(f"Outflow baseline: ~{annual_outflow_ref:,.0f}/year — Source: {baseline['source']}")
+
+_P1_PRESET_WIDGET_MAP = {
+    "shared_dwl_pct": "p1_dwl_pct",
+    "shared_dwl_sd_pct": "p1_dwl_sd_pct",
+    "shared_yr3_mean_pct": "p1_yr3_mean_pct",
+}
+
+if "p1_preset" not in st.session_state:
+    st.session_state["p1_preset"] = st.session_state["shared_preset_name"]
+if "p1_budget_m" not in st.session_state:
+    st.session_state["p1_budget_m"] = st.session_state["shared_budget_m"]
+if "p1_monthly_grant" not in st.session_state:
+    st.session_state["p1_monthly_grant"] = st.session_state["shared_monthly_grant"]
+if "p1_dwl_pct" not in st.session_state:
+    st.session_state["p1_dwl_pct"] = st.session_state["shared_dwl_pct"]
+if "p1_dwl_sd_pct" not in st.session_state:
+    st.session_state["p1_dwl_sd_pct"] = st.session_state["shared_dwl_sd_pct"]
+if "p1_yr3_mean_pct" not in st.session_state:
+    st.session_state["p1_yr3_mean_pct"] = st.session_state["shared_yr3_mean_pct"]
+if "p1_n_sim" not in st.session_state:
+    st.session_state["p1_n_sim"] = st.session_state["shared_n_sim"]
+
+
+def _on_p1_preset_change() -> None:
+    apply_preset_to_shared_state(
+        st.session_state["p1_preset"],
+        widget_map=_P1_PRESET_WIDGET_MAP,
+    )
+
+
+def _sync_p1_slider(shared_key: str, widget_key: str) -> None:
+    st.session_state[shared_key] = st.session_state[widget_key]
+
 
 with st.sidebar:
     st.header("Simulation Controls")
 
     preset_name = st.selectbox(
         "Behavioral Scenario Preset",
-        options=list(SCENARIO_PRESETS.keys()),
-        index=0,
+        options=PRESET_NAMES,
+        key="p1_preset",
+        on_change=_on_p1_preset_change,
     )
     preset = SCENARIO_PRESETS[preset_name]
     st.caption(preset.rationale)
@@ -33,60 +69,71 @@ with st.sidebar:
         "Annual Budget (€ Millions)",
         min_value=0.5,
         max_value=25.0,
-        value=float(DEFAULT_POLICY.enacted_annual_budget_eur / 1_000_000),
         step=0.5,
+        key="p1_budget_m",
+        on_change=_sync_p1_slider,
+        args=("shared_budget_m", "p1_budget_m"),
     )
     monthly_grant = st.slider(
         "Monthly Grant (€)",
         min_value=250,
         max_value=1000,
-        value=int(DEFAULT_POLICY.monthly_grant_eur),
         step=50,
+        key="p1_monthly_grant",
+        on_change=_sync_p1_slider,
+        args=("shared_monthly_grant", "p1_monthly_grant"),
     )
-    dwl_mean = (
-        st.slider(
-            "Expected Deadweight Loss (%)",
-            min_value=10,
-            max_value=95,
-            value=int(preset.deadweight_loss_mean * 100),
-            step=5,
-        )
-        / 100.0
+    dwl_pct = st.slider(
+        "Expected Deadweight Loss (%)",
+        min_value=10,
+        max_value=95,
+        step=5,
+        key="p1_dwl_pct",
+        on_change=_sync_p1_slider,
+        args=("shared_dwl_pct", "p1_dwl_pct"),
     )
-    dwl_sd = (
-        st.slider(
-            "Deadweight Loss Std. Dev. (pp)",
-            min_value=2,
-            max_value=20,
-            value=int(preset.deadweight_loss_sd * 100),
-            step=1,
-        )
-        / 100.0
+    dwl_sd_pct = st.slider(
+        "Deadweight Loss Std. Dev. (pp)",
+        min_value=2,
+        max_value=20,
+        step=1,
+        key="p1_dwl_sd_pct",
+        on_change=_sync_p1_slider,
+        args=("shared_dwl_sd_pct", "p1_dwl_sd_pct"),
     )
-    yr3_mean = (
-        st.slider(
-            "3-Year Persistence of Marginal Stayers (%)",
-            min_value=10,
-            max_value=100,
-            value=int(preset.three_year_retention_mean * 100),
-            step=5,
-            help="Share of Year-1 marginal stayers still in Sicily by Year 3.",
-        )
-        / 100.0
+    yr3_mean_pct = st.slider(
+        "3-Year Persistence of Marginal Stayers (%)",
+        min_value=10,
+        max_value=100,
+        step=5,
+        key="p1_yr3_mean_pct",
+        on_change=_sync_p1_slider,
+        args=("shared_yr3_mean_pct", "p1_yr3_mean_pct"),
+        help="Share of Year-1 marginal stayers still in Sicily by Year 3.",
     )
     n_sim = st.select_slider(
         "Monte Carlo Draws",
         options=[2_000, 5_000, 10_000, 25_000],
-        value=DEFAULT_PRIORS.n_simulations,
+        key="p1_n_sim",
+        on_change=_sync_p1_slider,
+        args=("shared_n_sim", "p1_n_sim"),
     )
+
+dwl_mean = dwl_pct / 100.0
+dwl_sd = dwl_sd_pct / 100.0
+yr3_mean = yr3_mean_pct / 100.0
+yr3_sd = st.session_state["shared_yr3_sd_pct"] / 100.0
+annual_grant_eur = monthly_grant * float(DEFAULT_POLICY.grant_months)
 
 df_sim = simulate_retention(
     annual_budget_eur=budget_m * 1_000_000.0,
-    annual_grant_eur=monthly_grant * 12.0,
+    annual_grant_eur=annual_grant_eur,
     deadweight_loss_mean=dwl_mean,
     deadweight_loss_sd=dwl_sd,
     three_year_retention_mean=yr3_mean,
-    n_sim=n_sim,
+    three_year_retention_sd=yr3_sd,
+    baseline_annual_outflow=annual_outflow_ref,
+    n_sim=int(n_sim),
 )
 summary = summarize_retention(df_sim)
 
@@ -106,7 +153,7 @@ c4.metric(
     f"€{summary['cost_per_yr1_median']:,.0f}",
 )
 
-st.plotly_chart(make_retention_distribution_chart(df_sim), use_container_width=True)
+st.plotly_chart(make_retention_distribution_chart(df_sim), width="stretch")
 
 st.subheader("Persistence: Year-1 Delay vs. 3-Year Retention")
 p1, p2, p3 = st.columns(3)
@@ -119,11 +166,12 @@ targets = [1.0, 2.5, 5.0, 10.0]
 rows = [
     {
         "Target Yr-1 Outflow Cut (%)": f"{t:.1f}%",
-        "Net Retained Youth Needed / Yr": DEFAULT_PRIORS.baseline_annual_youth_outflow * (t / 100.0),
+        "Net Retained Youth Needed / Yr": annual_outflow_ref * (t / 100.0),
         "Required Annual Budget (€M)": required_budget_for_outflow_target(
             target_reduction_pct=t,
-            annual_grant_eur=monthly_grant * 12.0,
+            annual_grant_eur=annual_grant_eur,
             deadweight_loss=dwl_mean,
+            baseline_annual_outflow=annual_outflow_ref,
         )
         / 1_000_000.0,
     }
@@ -136,6 +184,6 @@ st.dataframe(
             "Required Annual Budget (€M)": "€{:,.1f}M",
         }
     ),
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class RestanzaPolicyConfig:
@@ -49,6 +51,19 @@ class BehavioralPriors:
     n_simulations: int = 10_000
     random_seed: int = 42
 
+    def __post_init__(self) -> None:
+        if not (0.0 <= self.deadweight_loss_mean <= 1.0) or self.deadweight_loss_sd < 0.0:
+            raise ValueError("deadweight_loss_mean must be in [0, 1] and sd non-negative.")
+        if (
+            not (0.0 <= self.three_year_retention_share_mean <= 1.0)
+            or self.three_year_retention_share_sd < 0.0
+        ):
+            raise ValueError("three_year_retention_share_mean must be in [0, 1] and sd non-negative.")
+        if not np.isfinite(self.baseline_annual_youth_outflow) or self.baseline_annual_youth_outflow <= 0:
+            raise ValueError("baseline_annual_youth_outflow must be finite and strictly positive.")
+        if self.n_simulations <= 0:
+            raise ValueError("n_simulations must be a positive integer.")
+
 
 @dataclass(frozen=True)
 class AlternativePolicyBenchmark:
@@ -56,6 +71,10 @@ class AlternativePolicyBenchmark:
     unit_cost_eur: float
     unit_label: str
     notes: str
+
+    def __post_init__(self) -> None:
+        if not np.isfinite(self.unit_cost_eur) or self.unit_cost_eur <= 0.0:
+            raise ValueError("unit_cost_eur must be finite and strictly positive.")
 
 
 DEFAULT_POLICY = RestanzaPolicyConfig()
@@ -69,6 +88,12 @@ class ScenarioPreset:
     three_year_retention_mean: float
     rationale: str
     three_year_retention_sd: float = DEFAULT_PRIORS.three_year_retention_share_sd
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= self.deadweight_loss_mean <= 1.0) or self.deadweight_loss_sd < 0.0:
+            raise ValueError("Preset deadweight_loss_mean must be in [0, 1] and sd non-negative.")
+        if not (0.0 <= self.three_year_retention_mean <= 1.0) or self.three_year_retention_sd < 0.0:
+            raise ValueError("Preset three_year_retention_mean must be in [0, 1] and sd non-negative.")
 
 
 SCENARIO_PRESETS: dict[str, ScenarioPreset] = {

@@ -27,7 +27,7 @@ More formally: under realistic behavioral and budget assumptions, how many **net
 | :--- | :---: | :--- |
 | **Measure** | *Reddito di restanza* (ARS) | Up to **€500/month for 12 months** (max **€6,000/year** per beneficiary) |
 | **Eligibility** | Age 18–25, Sicily | Resident in Sicily, household income ≤ **€35,000/year** (rent, tuition, training, tools, mobility, startup) |
-| **Enacted Budget** | **€1M/year** | vs. **€25M/year** originally proposed — caps full annual grants at **~166.7 recipients/year** |
+| **Enacted Budget** | **€1M/year** | Experimental **2027–2029** allocation vs. **€25M/year** originally proposed — caps full annual grants at **~166.7 recipients/year** |
 | **Outflow Baseline** | **~6,580 / year** | 2013–2025 ISTAT average for young Italian graduates (`85,543` total; peak `8,952` in 2023). *Note: `src/config.py` falls back to `11,000/yr` (CNEL total youth outflow benchmark) if `data/processed/sicily_youth_outflow.csv` has not been generated.* |
 
 ---
@@ -90,6 +90,7 @@ sicily-restanza-policy-lab/
 │   └── charts.py                # Reusable Plotly visualizations
 ├── app/
 │   ├── __init__.py
+│   ├── state.py                 # Cross-page Streamlit session-state sync for presets & controls
 │   ├── streamlit_app.py         # Main landing page
 │   └── pages/
 │       ├── 01_Retention_and_Deadweight.py

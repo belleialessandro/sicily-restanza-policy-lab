@@ -1,12 +1,16 @@
 import streamlit as st
 
-from src.config import DEFAULT_POLICY, DEFAULT_PRIORS
+from src.config import DEFAULT_POLICY
+from src.ingest import load_outflow_baseline
 
 st.set_page_config(
     page_title="Sicily 'Reddito di Restanza' — Policy Lab",
     page_icon="📊",
     layout="wide",
 )
+
+baseline = load_outflow_baseline()
+annual_outflow_ref = float(baseline["annual_outflow"])
 
 st.title("Sicily *Reddito di Restanza* — Policy & Opportunity Cost Lab")
 st.markdown(
@@ -36,8 +40,8 @@ c3.metric(
 )
 c4.metric(
     "Ref. Annual Youth Outflow",
-    f"~{DEFAULT_PRIORS.baseline_annual_youth_outflow:,.0f}",
-    help="Order-of-magnitude annual benchmark based on CNEL 2011–2024 outflow figures.",
+    f"~{annual_outflow_ref:,.0f}",
+    help=f"Source: {baseline['source']}",
 )
 
 st.markdown(
@@ -50,6 +54,7 @@ st.markdown(
 )
 
 st.info(
-    "All simulations use configurable behavioral priors in `src/config.py`. "
-    "Results represent order-of-magnitude scenario estimates rather than causal forecasts."
+    "All simulations use configurable behavioral priors in `src/config.py`, and the 3 behavioral "
+    "scenario presets stay synchronized across both dashboard pages. Results represent "
+    "order-of-magnitude scenario estimates rather than causal forecasts."
 )

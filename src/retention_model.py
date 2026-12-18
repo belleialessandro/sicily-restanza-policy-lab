@@ -27,7 +27,7 @@ def simulate_retention(
     three_year_retention_sd: float = DEFAULT_PRIORS.three_year_retention_share_sd,
     baseline_annual_outflow: float = DEFAULT_PRIORS.baseline_annual_youth_outflow,
     n_sim: int = DEFAULT_PRIORS.n_simulations,
-    seed: int = DEFAULT_PRIORS.random_seed,
+    seed: int | None = DEFAULT_PRIORS.random_seed,
 ) -> pd.DataFrame:
     """
     Monte Carlo simulation of Sicily's Reddito di Restanza.
@@ -116,6 +116,19 @@ def simulate_retention(
 
 def summarize_retention(df_sim: pd.DataFrame) -> dict[str, float]:
     """Return median and P10–P90 summary metrics from a simulation DataFrame."""
+    required_cols = {
+        "max_recipients",
+        "net_year1_retained",
+        "net_year3_retained",
+        "person_years_3yr",
+        "outflow_reduction_pct_yr1",
+        "cost_per_yr1_retained",
+        "cost_per_yr3_retained",
+        "cost_per_person_year",
+    }
+    missing = required_cols - set(df_sim.columns)
+    if missing:
+        raise ValueError(f"df_sim missing required columns: {sorted(missing)}")
     if df_sim.empty:
         raise ValueError("df_sim must not be empty.")
     return {
