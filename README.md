@@ -32,7 +32,7 @@ More formally: under realistic behavioral and budget assumptions, how many **net
 
 ---
 
-## 🧠 Why Deadweight Loss Matters (In Plain English)
+## 🧠 Why Deadweight Loss Matters 
 
 When a government offers **€500/month for one year** to young people aged 18–25 under an income cap—without checking whether they actually planned to leave—most recipients are already going to stay in Sicily over the next 12 months (studying, living at home, or working locally). Paying people who would have stayed anyway is called **deadweight loss**: money spent without changing the outcome.
 
