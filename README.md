@@ -28,7 +28,7 @@ More formally: under realistic behavioral and budget assumptions, how many **net
 | **Measure** | *Reddito di restanza* (ARS) | Up to **€500/month for 12 months** (max **€6,000/year** per beneficiary) |
 | **Eligibility** | Age 18–25, Sicily | Resident in Sicily, household income ≤ **€35,000/year** (rent, tuition, training, tools, mobility, startup) |
 | **Enacted Budget** | **€1M/year** | vs. **€25M/year** originally proposed — caps full annual grants at **~166.7 recipients/year** |
-| **Outflow Baseline** | **~6,580 / year** | 2013–2025 ISTAT average for young Italian graduates (`85,543` total; peak `8,952` in 2023) |
+| **Outflow Baseline** | **~6,580 / year** | 2013–2025 ISTAT average for young Italian graduates (`85,543` total; peak `8,952` in 2023). *Note: `src/config.py` falls back to `11,000/yr` (CNEL total youth outflow benchmark) if `data/processed/sicily_youth_outflow.csv` has not been generated.* |
 
 ---
 
@@ -52,13 +52,13 @@ In the **Base scenario (`80%` deadweight loss)**, roughly **4 out of 5 recipient
 ### Opportunity Cost vs. 2026 Italian Statutory Benchmarks
 *Budget required to reach the same **~33.3** target retention headcount:*
 
-| Policy Allocation | Unit Cost / Yr | Same-Target Budget | Delta vs. *Restanza* |
+| Policy Allocation | Statutory Unit Cost | Same-Target Budget | Delta vs. *Restanza* |
 | :--- | :---: | :---: | :---: |
-| ***Reddito di restanza* (Net Retained)** | **€30,000** *(at 80% DWL)* | **€1,000,000** | — |
-| **Bonus Giovani Sud 2026** *(€650/mo × 12)* | €7,800 | €260,000 | `-€740,000` |
-| **INPS ITS Academy 2026/27** *(off-site scholarship)* | €4,000 | €133,333 | `-€866,667` |
-| **ITS Academy Training** *(co-funding tuition proxy)* | €2,000 | €66,667 | `-€933,333` |
-| **Resto al Sud 2.0** *(entrepreneurship voucher)* | €40,000 | €1,333,333 | `+€333,333` |
+| ***Reddito di restanza* (Net Retained)** | **€30,000 / yr** *(at 80% DWL)* | **€1,000,000** | — |
+| **Bonus Giovani Sud 2026** *(€650/mo × 12, up to 24 mos)* | €7,800 / yr | €260,000 | `-€740,000` |
+| **INPS ITS Academy 2026/27** *(off-site scholarship)* | €4,000 / yr | €133,333 | `-€866,667` |
+| **ITS Academy Training** *(co-funding tuition proxy)* | €2,000 / yr | €66,667 | `-€933,333` |
+| **Resto al Sud 2.0** *(one-off voucher; up to €50k w/ top-up)* | €40,000 *(one-off)* | €1,333,333 | `+€333,333` |
 
 > *Note: Benchmark figures reflect **gross statutory/program unit costs per beneficiary**, not net causal retention costs, as each alternative carries its own substitution or failure rate.*
 
@@ -106,7 +106,7 @@ sicily-restanza-policy-lab/
 
 ```bash
 # 1. Clone and enter the repository
-git clone [https://github.com/belleialessandro/sicily-restanza-policy-lab.git](https://github.com/belleialessandro/sicily-restanza-policy-lab.git)
+git clone https://github.com/belleialessandro/sicily-restanza-policy-lab.git
 cd sicily-restanza-policy-lab
 
 # 2. Create and activate a virtual environment
@@ -136,7 +136,7 @@ PYTHONPATH=. streamlit run app/streamlit_app.py
 * **Macro Context (2011–2024):** [CNEL — Rapporto *"L'attrattività dell'Italia per i giovani"*](https://www.cnel.it/comunicazione-e-stampa/notizie/news/detail/2025/12/04/rapporto-cnel-l-attrattivita-dell-italia-per-i-giovani-dei-paesi-avanzati-le-principali-evidenze) — order-of-magnitude human capital outflow benchmark.
 * **Transfer Persistence Literature:** *IZA Policy Paper No. 191* (*"Do Cash Transfers Deter Migration?"*) — empirical evidence on temporary deterrence effects of short-term cash transfers.
 * **2026 Policy Benchmarks:**
-  * *Bonus Giovani Sud 2026* (€650/month max permanent hire exemption ceiling)
-  * *INPS ITS Academy 2026/27* (€4,000/year off-site student housing scholarship)
-  * *Resto al Sud 2.0* (Invitalia / FSE+ 2021–2027, €40,000 non-repayable startup voucher ceiling)
+  * *Bonus Giovani Sud 2026*: [INPS Portal](https://www.inps.it) — D.L. 30 aprile 2026, n. 62 (Art. 2, converted by L. 112/2026) & Circolare INPS n. 55 del 14 maggio 2026 (€650/month ZES Unica ceiling, 100% employer contribution exemption excl. INAIL, 12–24 months for permanent hires of disadvantaged under-35s).
+  * *INPS ITS Academy 2026/27*: [INPS — Borse di studio ITS Academy](https://www.inps.it/prestazioni-servizi/borse-di-studio-per-la-frequenza-di-istituti-tecnici-superiori-its) (€4,000/year off-site student housing scholarship; 120 national slots for dependents of public-sector employees studying ≥100 km away in another province).
+  * *Resto al Sud 2.0*: [Invitalia](https://www.invitalia.it) — PN *Giovani, Donne e Lavoro* FSE+ 2021–2027 (non-repayable 100% startup voucher up to €40,000, or up to €50,000 with +€10,000 digital/green/innovation top-up; alternative 75%/70% investment grants up to €120k/€200k).
 

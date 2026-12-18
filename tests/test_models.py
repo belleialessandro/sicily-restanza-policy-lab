@@ -1,6 +1,10 @@
 import numpy as np
+import pandas as pd
 import pytest
 
+from src.config import ALTERNATIVE_POLICIES, DEFAULT_POLICY, SCENARIO_PRESETS
+from src.ingest import build_processed_outflow_from_csv, load_outflow_baseline
+from src.opportunity_cost import breakeven_deadweight_loss_grid, compare_policy_allocations
 from src.retention_model import (
     required_budget_for_outflow_target,
     simulate_retention,
@@ -35,13 +39,73 @@ def test_required_budget_calculation():
     assert np.isclose(budget, 3_300_000.0)
 
 
+def test_simulation_reproducibility():
+    df1 = simulate_retention(n_sim=500, seed=99)
+    df2 = simulate_retention(n_sim=500, seed=99)
+    pd.testing.assert_frame_equal(df1, df2)
+
+
+def test_person_years_formula_and_summary_percentiles():
+    df = simulate_retention(n_sim=1_000, seed=11)
+    expected_py = 1.5 * (df["net_year1_retained"] + df["net_year3_retained"])
+    assert np.allclose(df["person_years_3yr"], expected_py)
+
+    summary = summarize_retention(df)
+    assert summary["net_yr1_p10"] <= summary["net_yr1_median"] <= summary["net_yr1_p90"]
+
+
+def test_zero_budget_simulation():
+    df = simulate_retention(annual_budget_eur=0.0, n_sim=100, seed=5)
+    assert (df["max_recipients"] == 0.0).all()
+    assert (df["net_year1_retained"] == 0.0).all()
+    assert df["cost_per_yr1_retained"].isna().all()
+    assert df["cost_per_yr3_retained"].isna().all()
+    assert df["cost_per_person_year"].isna().all()
+
+
 def test_invalid_inputs_raise():
     with pytest.raises(ValueError):
         simulate_retention(annual_budget_eur=-100.0)
     with pytest.raises(ValueError):
         simulate_retention(annual_grant_eur=0.0)
+    with pytest.raises(ValueError):
+        simulate_retention(baseline_annual_outflow=0.0)
+    with pytest.raises(ValueError):
+        simulate_retention(n_sim=0)
+    with pytest.raises(ValueError):
+        simulate_retention(deadweight_loss_mean=1.5)
+    with pytest.raises(ValueError):
+        simulate_retention(deadweight_loss_sd=-0.1)
+    with pytest.raises(ValueError):
+        simulate_retention(three_year_retention_mean=-0.05)
+    with pytest.raises(ValueError):
+        simulate_retention(three_year_retention_sd=-0.1)
+    with pytest.raises(ValueError):
+        simulate_retention(annual_budget_eur=float("nan"))
+    with pytest.raises(ValueError):
+        summarize_retention(pd.DataFrame())
+    with pytest.raises(ValueError):
+        required_budget_for_outflow_target(target_reduction_pct=0.0)
+    with pytest.raises(ValueError):
+        required_budget_for_outflow_target(target_reduction_pct=150.0)
+    with pytest.raises(ValueError):
+        required_budget_for_outflow_target(target_reduction_pct=5.0, deadweight_loss=1.0)
+    with pytest.raises(ValueError):
+        required_budget_for_outflow_target(target_reduction_pct=5.0, annual_grant_eur=0.0)
+    with pytest.raises(ValueError):
+        required_budget_for_outflow_target(target_reduction_pct=5.0, baseline_annual_outflow=-1.0)
 
-from src.opportunity_cost import breakeven_deadweight_loss_grid, compare_policy_allocations
+
+def test_config_invariants():
+    assert np.isclose(DEFAULT_POLICY.max_annual_grant_eur, 6_000.0)
+    assert len(SCENARIO_PRESETS) >= 3
+    for preset in SCENARIO_PRESETS.values():
+        assert 0.0 <= preset.deadweight_loss_mean <= 1.0
+        assert preset.deadweight_loss_sd >= 0.0
+        assert 0.0 <= preset.three_year_retention_mean <= 1.0
+        assert preset.three_year_retention_sd >= 0.0
+    assert len(ALTERNATIVE_POLICIES) == 4
+    assert all(p.unit_cost_eur > 0.0 for p in ALTERNATIVE_POLICIES)
 
 
 def test_opportunity_cost_comparison_and_breakeven():
@@ -60,9 +124,6 @@ def test_opportunity_cost_comparison_and_breakeven():
     assert bool(grid["restanza_dominates"].iloc[0]) is True
     # At 90% DWL, cost is 6000 / 0.1 = 60000 > 14000 (False)
     assert bool(grid["restanza_dominates"].iloc[-1]) is False
-
-from src.ingest import build_processed_outflow_from_csv, load_outflow_baseline
-
 
 def test_ingest_roundtrip(tmp_path):
     raw_file = tmp_path / "raw.csv"

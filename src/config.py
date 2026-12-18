@@ -17,7 +17,19 @@ class RestanzaPolicyConfig:
 
     @property
     def max_full_recipients_enacted(self) -> float:
+        if self.max_annual_grant_eur <= 0:
+            raise ValueError("max_annual_grant_eur must be strictly positive.")
         return self.enacted_annual_budget_eur / self.max_annual_grant_eur
+
+    def __post_init__(self) -> None:
+        if self.enacted_annual_budget_eur < 0:
+            raise ValueError("enacted_annual_budget_eur must be non-negative.")
+        if self.proposed_annual_budget_eur < 0:
+            raise ValueError("proposed_annual_budget_eur must be non-negative.")
+        if self.monthly_grant_eur <= 0 or self.grant_months <= 0:
+            raise ValueError("monthly_grant_eur and grant_months must be strictly positive.")
+        if self.min_age > self.max_age:
+            raise ValueError("min_age must not exceed max_age.")
 
 
 @dataclass(frozen=True)
@@ -31,7 +43,8 @@ class BehavioralPriors:
     three_year_retention_share_mean: float = 0.35
     three_year_retention_share_sd: float = 0.12
 
-    # Reference annual youth outflow from Sicily (order-of-magnitude benchmark)
+    # Reference annual youth outflow fallback when processed ISTAT CSV is absent
+    # (CNEL 2011–2024 order-of-magnitude total youth outflow benchmark)
     baseline_annual_youth_outflow: float = 11_000.0
     n_simulations: int = 10_000
     random_seed: int = 42
@@ -55,6 +68,7 @@ class ScenarioPreset:
     deadweight_loss_sd: float
     three_year_retention_mean: float
     rationale: str
+    three_year_retention_sd: float = DEFAULT_PRIORS.three_year_retention_share_sd
 
 
 SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
@@ -63,6 +77,7 @@ SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
         deadweight_loss_mean=0.80,
         deadweight_loss_sd=0.10,
         three_year_retention_mean=0.35,
+        three_year_retention_sd=0.12,
         rationale=(
             "Unconditional eligibility yields high deadweight loss; "
             "1-year duration implies moderate post-grant attrition."
@@ -73,6 +88,7 @@ SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
         deadweight_loss_mean=0.90,
         deadweight_loss_sd=0.05,
         three_year_retention_mean=0.15,
+        three_year_retention_sd=0.08,
         rationale=(
             "Closer to demographic leaving rates; reflects empirical evidence "
             "(e.g., IZA Policy Paper No. 191) that temporary transfers mostly delay departure."
@@ -83,6 +99,7 @@ SCENARIO_PRESETS: dict[str, ScenarioPreset] = {
         deadweight_loss_mean=0.65,
         deadweight_loss_sd=0.10,
         three_year_retention_mean=0.55,
+        three_year_retention_sd=0.12,
         rationale=(
             "Assumes applicants are mostly on the margin of leaving and "
             "local jobs anchor over half of them by Year 3."
@@ -94,10 +111,12 @@ ALTERNATIVE_POLICIES: tuple[AlternativePolicyBenchmark, ...] = (
     AlternativePolicyBenchmark(
         name="Youth Hiring Co-Financing (Bonus Giovani Sud 2026)",
         unit_cost_eur=7_800.0,
-        unit_label="annual permanent hire exemption (€650/mo max)",
+        unit_label="annual permanent hire exemption (€650/mo max, up to 24 mos)",
         notes=(
-            "2026 Youth Bonus ceiling for Southern Italy: up to €650/month contribution "
-            "exemption (€7,800/year). Exposed to employer substitution effects."
+            "2026 Bonus Giovani ZES Unica ceiling (D.L. 62/2026 Art. 2; INPS Circ. 55/2026): "
+            "100% employer social-contribution exemption (excl. INAIL) up to €650/month "
+            "(€7,800/year) for 12–24 months on permanent hires of disadvantaged under-35s. "
+            "Requires net headcount increase; exposed to employer substitution effects."
         ),
     ),
     AlternativePolicyBenchmark(
@@ -105,8 +124,9 @@ ALTERNATIVE_POLICIES: tuple[AlternativePolicyBenchmark, ...] = (
         unit_cost_eur=4_000.0,
         unit_label="student scholarship / year",
         notes=(
-            "Official INPS 2026/2027 ITS Academy off-site scholarship (€4,000/year). "
-            "Lowers recurring housing costs for technical students."
+            "Official INPS 2026/2027 ITS Academy off-site scholarship (€4,000/year; "
+            "120 national slots for dependents of public-sector employees studying ≥100 km "
+            "away in another province). Useful housing-cost proxy, though narrow eligibility."
         ),
     ),
     AlternativePolicyBenchmark(
@@ -121,10 +141,12 @@ ALTERNATIVE_POLICIES: tuple[AlternativePolicyBenchmark, ...] = (
     AlternativePolicyBenchmark(
         name="Youth Entrepreneurship Voucher (Resto al Sud 2.0)",
         unit_cost_eur=40_000.0,
-        unit_label="startup voucher (under 35, South)",
+        unit_label="one-off startup voucher (under 35, South)",
         notes=(
-            "Invitalia / FSE+ 2021–2027 Resto al Sud 2.0 non-repayable voucher up to "
-            "€40,000 (up to €50,000 for qualifying projects); excludes primary agriculture/fishing."
+            "Invitalia / PN Giovani, Donne e Lavoro FSE+ 2021–2027 non-repayable 100% "
+            "startup voucher up to €40,000 (up to €50,000 with +€10,000 digital/green/"
+            "innovation top-up; alternative 75%/70% investment grants up to €120k/€200k). "
+            "Excludes primary agriculture, fishing, aquaculture, and current operating expenses."
         ),
     ),
 )
